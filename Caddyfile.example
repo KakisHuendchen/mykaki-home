@@ -1,0 +1,12 @@
+home.example.com {
+    @mykaki {
+        method POST
+        path /mykaki/v1
+    }
+    handle @mykaki {
+        reverse_proxy 127.0.0.1:8765
+    }
+    handle {
+        respond 404
+    }
+}

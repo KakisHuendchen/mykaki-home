@@ -1,0 +1,23 @@
+[Unit]
+Description=Mykaki Home private automation host
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=mykaki
+WorkingDirectory=/opt/mykaki-home
+Environment=HOME=/var/lib/mykaki-home
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3.12 -IB /opt/mykaki-home/setup.py --data-dir /var/lib/mykaki-home/data --serve
+UMask=0077
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/mykaki-home/data
+
+[Install]
+WantedBy=multi-user.target
