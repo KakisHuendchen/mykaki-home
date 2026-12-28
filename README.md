@@ -26,6 +26,21 @@
 
 先准备 [Python 3.12](https://www.python.org/downloads/) 和 [Node.js 22 或更新版](https://nodejs.org/)。首次安装需要联网下载 Python 依赖。自然语言由对话客户端理解，插件本身无需填写 OpenAI API Key。
 
+<details>
+<summary>第一次用 Codex？先检查这台 Mac 还缺什么</summary>
+
+安装 [Codex 命令行工具](https://learn.chatgpt.com/docs/codex/cli) 后，先运行一次 `codex`，按提示登录。打开 Mac 的「终端」，逐行运行下面三条命令，确认安装向导需要的工具可以使用。
+
+```sh
+python3.12 --version
+node --version
+codex plugin --help
+```
+
+前两行应分别显示 Python 3.12.x 和 Node v22 或更高版本。第三行应列出插件命令，包括 `add` 和 `marketplace`。如果没有这些命令，请更新 Codex CLI，或者用下方的手动连接方式。已有支持本地 MCP 的其他客户端时，可以跳过 Codex 安装。
+
+</details>
+
 1. **打开向导。** 解压[发布包](https://github.com/KakisHuendchen/mykaki-home/releases/tag/v0.3.0-preview.1)，在 Mac 双击 `安装与设置.command`。也可以在解压目录执行 `python3.12 -IB wizard.py`。
 2. **选 1 直连米家。** 首次安装按回车就是直连。选择一个插件目录之外、仅你可访问的数据目录，存放运行环境与登录资料。
 3. **扫一次码。** 按回车显示二维码，用手机米家 App 扫码并确认，再回到终端按回车。认证信息保存在所选目录。
@@ -65,6 +80,14 @@ python3.12 -IB wizard.py
 </details>
 
 ## 第一次怎么试
+
+先确认本地插件已经连上自己的米家。新开一个本地对话，发送下面这句话。
+
+```text
+用本地米家插件列出我家能检测人体移动的传感器，按房间分组。只查询。
+```
+
+如果灯和传感器都在书房，可以继续。想让它根据“书桌”匹配设备，最好先在米家把对应传感器命名为“书桌人体传感器”。只有“传感器 1”和“传感器 2”这类名称时，助手可能需要追问具体位置。
 
 先看看它选中了谁，**只预览，不保存**。把房间和设备换成你家实际使用的叫法。
 
