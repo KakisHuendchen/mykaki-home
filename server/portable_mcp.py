@@ -201,7 +201,7 @@ def main(argv=None):
     mode.add_argument('--init', action='store_true', help='Create private storage and optional gateway token')
     mode.add_argument('--check', action='store_true', help='Check tool registration offline, without device calls')
     mode.add_argument('--status',action='store_true')
-    mode.add_argument('--server-url',help='Pair with your own running Mykâki server')
+    mode.add_argument('--server-url',help='Pair with your own running Yiyu server')
     mode.add_argument('--direct',action='store_true')
     mode.add_argument('--detach-offline',action='store_true')
     mode.add_argument('--host-init',action='store_true')
@@ -290,7 +290,7 @@ def main(argv=None):
     from fastmcp import FastMCP
     instructions = ('优先在米家中创建。仅当明确不支持且服务器可执行时才交给自己的服务器。'
                     if link else '只在米家创建，auto 等同 native_only。未配置备用服务器。')
-    mcp = FastMCP('Mykâki Home', instructions=instructions +
+    mcp = FastMCP('一语联动', instructions=instructions +
                   '用用户原话中的房间、位置和设备简称查询实际设备，先核对能力并预览。'
                   '发现多个候选，或触发条件、时间、目标数值不明确时，列出相关选项，用日常语言询问用户后再提交。'
                   '用户只要求查看或预览时不要创建。不要把移动等同于身份识别或持续在座。'

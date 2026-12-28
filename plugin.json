@@ -1,12 +1,12 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "mykaki-home-portable",
-  "version": "0.3.0",
+  "name": "yiyu-mijia",
+  "version": "0.3.1",
   "description": "默认直连米家，支持发现设备、控制家电及创建原生自动化。可选配自己的服务器，接手米家明确不支持的部分规则。非官方桌面插件。",
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "Mykâki Home",
+        "displayName": "一语联动",
         "shortDescription": "查询米家设备，控制家电和创建自动化",
         "capabilities": ["Read", "Write"],
         "defaultPrompt": [

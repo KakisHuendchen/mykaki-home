@@ -1,4 +1,4 @@
-"""Optional, single-owner Mykâki connection, selected only during local setup."""
+"""Optional, single-owner Yiyu connection, selected only during local setup."""
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 import fcntl

@@ -9,6 +9,8 @@
 | [mi-home-cli 0.1.3](https://pypi.org/project/mi-home-cli/0.1.3/) | 首次安装时通过 pip 获取。用于设备注册表、MIoT 规格与旧版设备授权兼容 |
 | [FastMCP](https://pypi.org/project/fastmcp/)、[HTTPX](https://pypi.org/project/httpx/)、[Uvicorn](https://pypi.org/project/uvicorn/) | 首次安装时通过 pip 获取。用于工具注册、客户端通信和可选的私人服务 |
 
-2026-12-28，Mykâki Home 0.3.0 增加了独立数据目录、桌面安装与本地 MCP 入口。适配层复用已授权的会话，限定到同一家庭的设备，增加了单条件单动作校验、冲突检查、停用创建后回读、可选服务器配对与防重复执行。
+2026-12-28，一语联动 0.3.0 增加了独立数据目录、桌面安装与本地 MCP 入口。适配层复用已授权的会话，限定到同一家庭的设备，增加了单条件单动作校验、冲突检查、停用创建后回读、可选服务器配对与防重复执行。
 
 安装依赖及版本范围见 [server/portable-requirements.txt](server/portable-requirements.txt)。各依赖保留自己的许可证。内置上游 README 描述独立项目的用法，本项目的安装和支持范围以[根目录 README](README.md) 为准。
+
+0.3.1 预览版使用「一语联动」作为产品名，更新了桌面插件标识、公开文档和安装入口。既有登录位置、私人服务器的通信协议和规则数据格式保持兼容。

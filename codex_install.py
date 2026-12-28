@@ -12,8 +12,8 @@ import tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import launcher as app
 
-MARKET = 'mykaki-home-local'
-NAME = 'mykaki-home-portable'
+MARKET = 'yiyu-mijia-local'
+NAME = 'yiyu-mijia'
 
 
 def locate():
@@ -55,7 +55,7 @@ def install(cli):
     data, _, _ = app.installed()
     app.command(data)
     version, files = checked_source(app.ROOT)
-    root = data/'codex-local'
+    root = data/'yiyu-mijia-local'
     def run(*args):
         reply=subprocess.run([cli,'plugin',*args,'--json'],capture_output=True,check=True,
                              timeout=45,stdin=subprocess.DEVNULL)
@@ -83,7 +83,7 @@ def install(cli):
                 entry.chmod(0o700 if name.endswith('.command') else 0o600)
             temp.rename(dest)
     index = root/'.agents/plugins/marketplace.json'
-    record = dict(name=MARKET,interface=dict(displayName='本地米家工具'),
+    record = dict(name=MARKET,interface=dict(displayName='一语联动'),
                   plugins=[dict(name=NAME,source=dict(source='local',path='./'+dest.relative_to(root).as_posix()),
                                 policy=dict(installation='AVAILABLE',authentication='ON_INSTALL'),
                                 category='Productivity')])
@@ -100,7 +100,7 @@ def install(cli):
     result = run('add',NAME+'@'+MARKET)
     if result.get('version')!=version or result.get('pluginId')!=NAME+'@'+MARKET:
         raise app.Error('未确认安装版本，请检查 Codex 的插件列表。')
-    print('已安装 Mykâki Home '+version+'。请新开本地 Codex 对话，先说“用本地米家插件列出设备”。')
+    print('已安装 一语联动 '+version+'。请新开本地 Codex 对话，先说“用本地米家插件列出设备”。')
 
 
 def offer():

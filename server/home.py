@@ -1,4 +1,4 @@
-"""Mykâki Home. Read-only, on-demand Xiaomi Home tools for one owner."""
+"""一语联动. Read-only, on-demand Xiaomi Home tools for one owner."""
 import json
 import math
 import os
@@ -176,7 +176,7 @@ def dispatch(req):
         versions = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
         result = {"protocolVersion": v if v in versions else versions[0],
                   "capabilities": {"tools": {"listChanged": False}},
-                  "serverInfo": {"name": "mykaki-home", "version": "0.1.0"}}
+                  "serverInfo": {"name": "yiyu-mijia", "version": "0.3.1"}}
     elif method == "ping":
         result = {}
     elif method == "tools/list":

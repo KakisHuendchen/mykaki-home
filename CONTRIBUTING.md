@@ -1,4 +1,4 @@
-# 参与 Mykâki Home
+# 参与 一语联动
 
 欢迎提交可复现的兼容性问题、文档勘误与小范围补丁。请先看[社区约定](CODE_OF_CONDUCT.md)和[安全说明](SECURITY.md)。
 

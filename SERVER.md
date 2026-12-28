@@ -6,18 +6,18 @@
 
 ## 1. 初始化并登录
 
-以下示例为 Linux、systemd 和 Caddy。请先准备 Python 3.12（含 venv）、Node.js 22+、独立非特权用户 `mykaki`，以及自己的域名和 HTTPS。把包解压到 `/opt/mykaki-home`，确保服务用户可读。以下安装和登录命令由该用户在私人终端中运行，使用可写的独立主目录。
+以下示例面向新安装，使用 Linux、systemd 和 Caddy。以前已经运行服务的用户请沿用原有账户、目录和服务名称，无需再开一个调度器。请先准备 Python 3.12（含 venv）、Node.js 22+、独立非特权用户 `yiyu`，以及自己的域名和 HTTPS。把包解压到 `/opt/yiyu-mijia`，确保服务用户可读。以下安装和登录命令由该用户在私人终端中运行，使用可写的独立主目录。
 
 ```sh
-cd /opt/mykaki-home
+cd /opt/yiyu-mijia
 umask 077
-DATA=/var/lib/mykaki-home/data
+DATA=/var/lib/yiyu-mijia/data
 python3.12 -IB setup.py --data-dir "$DATA"
 python3.12 -IB setup.py --data-dir "$DATA" --host-init
 python3.12 -IB setup.py --data-dir "$DATA" --scene-login
 ```
 
-示例假定用户主目录为 `/var/lib/mykaki-home`，该目录已存在、归服务用户所有且权限为 0700。若在远程主机上，请通过自己的 SSH/SFTP 连接私下查看终端指定的二维码，避免公开提供图片。用手机米家扫码确认，随后运行下列命令。若提示仍在等待，再运行一次第一行。
+示例假定用户主目录为 `/var/lib/yiyu-mijia`，该目录已存在、归服务用户所有且权限为 0700。若在远程主机上，请通过自己的 SSH/SFTP 连接私下查看终端指定的二维码，避免公开提供图片。用手机米家扫码确认，随后运行下列命令。若提示仍在等待，再运行一次第一行。
 
 ```sh
 python3.12 -IB setup.py --data-dir "$DATA" --scene-poll
@@ -32,10 +32,10 @@ python3.12 -IB setup.py --data-dir "$DATA" --pair-code
 可先前台运行 `python3.12 -IB setup.py --data-dir "$DATA" --serve`。默认只监听 `127.0.0.1:8765`。改用 systemd 前按 Ctrl+C 停止前台服务。核对示例中的用户、Python 绝对路径、Node.js 所在的 PATH 及数据目录，再由管理员安装服务。
 
 ```sh
-sudo install -m 0644 mykaki-home.service.example /etc/systemd/system/mykaki-home.service
+sudo install -m 0644 yiyu-mijia.service.example /etc/systemd/system/yiyu-mijia.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now mykaki-home.service
-sudo systemctl status mykaki-home.service
+sudo systemctl enable --now yiyu-mijia.service
+sudo systemctl status yiyu-mijia.service
 ```
 
 将 `Caddyfile.example` 中的域名换成自己的域名，合并到现有 Caddy 配置，校验后重载。只转发 `POST /mykaki/v1`，保留 Authorization 和 X-Mykaki-Instance 请求头及响应中的实例标识。请勿公开 8765 端口或记录密钥与请求体。该接口仅供桌面插件配对，不是可直接添加到 ChatGPT 的 MCP 地址。
@@ -51,5 +51,5 @@ sudo systemctl status mykaki-home.service
 ## 4. 更换或退出
 
 1. 先在旧连接核对待确认的规则，并暂停由旧服务器执行的规则。桌面端重新打开向导，选 1 恢复直连，或选 2 配对新服务器。完成后重启插件。各端的规则短码与记录分别保留。
-2. 退役旧实例时执行 `sudo systemctl disable --now mykaki-home.service`，同时撤下对应的代理配置。停服和解绑都不会删除或停用米家已保存的自动化。
+2. 退役旧实例时执行 `sudo systemctl disable --now yiyu-mijia.service`，同时撤下对应的代理配置。停服和解绑都不会删除或停用米家已保存的自动化。
 3. 仅当旧服务器已确定永久停用、无法在线解绑时，才在桌面包目录执行 `python3.12 -IB setup.py --detach-offline`。该命令无法停止远端任务。随后重新打开向导完成直连登录。

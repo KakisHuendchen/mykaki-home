@@ -48,7 +48,7 @@ def ask_mode(existing=False):
             return ''
         if choice == '2':
             break
-    print('只连接你信任的 Mykâki Home 服务器，服务器须已登录自己的米家账号。')
+    print('只连接你信任的 一语联动 服务器，服务器须已登录自己的米家账号。')
     while True:
         url = input('输入服务器 HTTPS 地址，留空直连米家　').strip()
         if not url:
@@ -86,9 +86,9 @@ def install():
         else:
             return data
     else:
-        default = Path.home()/'.local/share/mykaki-home'
+        default = Path.home()/'.local/share/yiyu-mijia'
         if app.ROOT.parts[:2] == ('/', 'Volumes'):
-            default = Path(*app.ROOT.parts[:3])/'AppData'/('MykakiHome-' + str(os.geteuid()))
+            default = Path(*app.ROOT.parts[:3])/'AppData'/('YiyuMijia-' + str(os.geteuid()))
         print('请选择插件目录之外的私人目录，存放依赖和登录资料。可以使用已挂载的外置盘。')
         print('默认目录　' + str(default))
         value = input('输入完整目录路径，按回车使用默认目录　').strip()
@@ -145,7 +145,7 @@ def login(data, saved):
 
 def main():
     os.umask(0o077)
-    print('\nMykâki Home · 安装与设置\n')
+    print('\n一语联动 · 安装与设置\n')
     first = not (app.CONFIG.exists() or app.CONFIG.is_symlink())
     url = ask_mode() if first else None
     data = install()

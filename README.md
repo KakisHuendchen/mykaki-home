@@ -1,8 +1,8 @@
-# Mykâki Home
+# 一语联动 · 米家自动化
 
 **用一句话，创建米家自动化。** 在 Codex 或支持本地 MCP 的客户端中使用，默认直连米家，无需自建服务器。
 
-[下载 0.3.0 预览版](https://github.com/KakisHuendchen/mykaki-home/releases/download/v0.3.0-preview.1/Mykaki-Home-0.3.0-preview.zip) · [安装](#安装) · [设备与规则](#设备与规则) · [可选服务器](SERVER.md) · [隐私和安全](SECURITY.md)
+[下载 0.3.1 预览版](https://github.com/KakisHuendchen/yiyu-mijia/releases/download/v0.3.1-preview.1/yiyu-mijia-0.3.1-preview.zip) · [安装](#安装) · [设备与规则](#设备与规则) · [可选服务器](SERVER.md) · [隐私和安全](SECURITY.md)
 
 > “我到书桌前，就帮我打开挂灯。”
 >
@@ -41,7 +41,7 @@ codex plugin --help
 
 </details>
 
-1. **打开向导。** 解压[发布包](https://github.com/KakisHuendchen/mykaki-home/releases/tag/v0.3.0-preview.1)，在 Mac 双击 `安装与设置.command`。也可以在解压目录执行 `python3.12 -IB wizard.py`。
+1. **打开向导。** 解压[发布包](https://github.com/KakisHuendchen/yiyu-mijia/releases/tag/v0.3.1-preview.1)，在 Mac 双击 `安装与设置.command`。也可以在解压目录执行 `python3.12 -IB wizard.py`。
 2. **选 1 直连米家。** 首次安装按回车就是直连。选择一个插件目录之外、仅你可访问的数据目录，存放运行环境与登录资料。
 3. **扫一次码。** 按回车显示二维码，用手机米家 App 扫码并确认，再回到终端按回车。认证信息保存在所选目录。
 4. **连接 Codex。** 向导检测到 Codex 命令行时，输入 `C` 启用本地插件。新开一个本地对话，试试“用本地米家插件列出我的设备”。如果没有出现安装选项，请用下面的手动连接方式。
@@ -50,12 +50,12 @@ codex plugin --help
 <summary>从源码安装</summary>
 
 ```sh
-git clone https://github.com/KakisHuendchen/mykaki-home.git
-cd mykaki-home
+git clone https://github.com/KakisHuendchen/yiyu-mijia.git
+cd yiyu-mijia
 python3.12 -IB wizard.py
 ```
 
-从上面第 2 步继续。已安装 0.3.0 的用户无需重复安装。仓库版和发布包的说明文档不同，同版本文件发生改变时，安装器会保留已安装的副本。
+从上面第 2 步继续。已安装 0.3.1 的用户无需重复安装。
 
 </details>
 
@@ -67,7 +67,7 @@ python3.12 -IB wizard.py
 ```json
 {
   "mcpServers": {
-    "mykaki-home-portable": {
+    "yiyu-mijia": {
       "command": "python3.12",
       "args": ["-IB", "/插件所在目录/launcher.py"]
     }
@@ -133,18 +133,18 @@ python3.12 -IB wizard.py
 | 扫码过期、授权失效 | 重新打开向导，选 1。有旧登录记录时输入 `R` 重新登录。不要把二维码发到聊天里 |
 | 自己的服务器离线 | 先检查服务器和原规则，避免改走另一端重复创建。退役旧服务器请参阅[解绑步骤](SERVER.md) |
 
-在 Mac 上可选择支持用户权限的外置卷。启动时会核对卷 UUID，请保持数据盘挂载。位置记录保存在 `~/.config/mykaki-home/install.json`。Codex 单独管理插件缓存和启用记录。设备名、房间、读数和规则摘要可能进入对话，请先了解所用客户端的数据政策。
+在 Mac 上可选择支持用户权限的外置卷。启动时会核对卷 UUID，请保持数据盘挂载。新装用户的位置记录保存在 `~/.config/yiyu-mijia/install.json`。Codex 单独管理插件缓存和启用记录。设备名、房间、读数和规则摘要可能进入对话，请先了解所用客户端的数据政策。
 
 <details>
 <summary>升级、停用与移除</summary>
 
-升级时运行新版向导并沿用原数据目录。如果曾分别授权设备与场景，请确认两者使用同一账号。每个账号使用独立数据目录。手动配置的 MCP 客户端还需更新插件路径。
+从 0.3.0 升级时，先在客户端停用旧插件，然后运行新版向导，沿用原数据目录。新版本会识别旧版安装位置。只启用一个米家连接，避免同一条指令被重复处理。如果曾分别授权设备与场景，请确认两者使用同一账号。每个账号使用独立数据目录。手动配置的 MCP 客户端还需更新插件路径。
 
 若只想停用某条联动，请先在米家或原连接中暂停它。要从 Codex 中移除插件，可依次运行以下命令。
 
 ```sh
-codex plugin remove mykaki-home-portable@mykaki-home-local
-codex plugin marketplace remove mykaki-home-local
+codex plugin remove yiyu-mijia@yiyu-mijia-local
+codex plugin marketplace remove yiyu-mijia-local
 ```
 
 移除插件不会删除登录资料，也不会停用米家或服务器上的自动化。清理前请先核对原有规则和目录归属。
@@ -154,10 +154,10 @@ codex plugin marketplace remove mykaki-home-local
 <details>
 <summary>校验发布包</summary>
 
-[0.3.0 预览版 ZIP](https://github.com/KakisHuendchen/mykaki-home/releases/download/v0.3.0-preview.1/Mykaki-Home-0.3.0-preview.zip) 的 SHA-256 值如下。在 Mac 上可用 `shasum -a 256 Mykaki-Home-0.3.0-preview.zip` 比对。此摘要只适用于上述发布附件，不适用于 GitHub 自动生成的源码压缩包。
+在[发布页](https://github.com/KakisHuendchen/yiyu-mijia/releases/tag/v0.3.1-preview.1)下载 ZIP 和对应的 `.sha256` 文件。将两者保存在同一目录，在该目录的终端运行以下命令。看到 `OK` 即表示文件与发布附件一致。不要用 GitHub 自动生成的源码包代替发布附件。
 
-```text
-51327b394110cb68d44cc05bc832c7bd73393e69879b8f44cfce843f5684f079
+```sh
+shasum -a 256 -c yiyu-mijia-0.3.1-preview.zip.sha256
 ```
 
 </details>

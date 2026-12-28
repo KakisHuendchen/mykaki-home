@@ -100,7 +100,7 @@ def main(argv=None):
     group.add_argument('--login', action='store_true', help='Sign in for device discovery and control')
     group.add_argument('--scene-login', action='store_true', help='Request the optional Xiaomi Home scene QR')
     group.add_argument('--scene-poll', action='store_true', help='Confirm optional scene login')
-    group.add_argument('--server-url', help='Pair with an optional Mykâki endpoint. Enter the key privately.')
+    group.add_argument('--server-url', help='Pair with an optional Yiyu endpoint. Enter the key privately.')
     group.add_argument('--direct', action='store_true', help='Check existing server rules before disconnecting')
     group.add_argument('--detach-offline',action='store_true',help='Disconnect an unreachable decommissioned server')
     group.add_argument('--status',action='store_true', help='Show the local connection mode, without secrets')

@@ -1,9 +1,9 @@
 home.example.com {
-    @mykaki {
+    @yiyu {
         method POST
         path /mykaki/v1
     }
-    handle @mykaki {
+    handle @yiyu {
         reverse_proxy 127.0.0.1:8765
     }
     handle {

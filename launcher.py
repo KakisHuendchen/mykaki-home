@@ -10,7 +10,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 SERVER = ROOT/'server'
-CONFIG = Path.home()/'.config'/'mykaki-home'/'install.json'
+CONFIG = Path.home()/'.config'/'yiyu-mijia'/'install.json'
+# Keep the existing private data pointer on upgrades, without copying credentials.
+_PREVIOUS = Path.home()/'.config'/'mykaki-home'/'install.json'
+if not (CONFIG.exists() or CONFIG.is_symlink()) and (_PREVIOUS.exists() or _PREVIOUS.is_symlink()):
+    CONFIG = _PREVIOUS
 
 
 class Error(Exception):

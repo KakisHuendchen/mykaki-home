@@ -1,15 +1,15 @@
 [Unit]
-Description=Mykaki Home private automation host
+Description=Yiyu Mijia private automation host
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=simple
-User=mykaki
-WorkingDirectory=/opt/mykaki-home
-Environment=HOME=/var/lib/mykaki-home
+User=yiyu
+WorkingDirectory=/opt/yiyu-mijia
+Environment=HOME=/var/lib/yiyu-mijia
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/python3.12 -IB /opt/mykaki-home/setup.py --data-dir /var/lib/mykaki-home/data --serve
+ExecStart=/usr/bin/python3.12 -IB /opt/yiyu-mijia/setup.py --data-dir /var/lib/yiyu-mijia/data --serve
 UMask=0077
 Restart=on-failure
 RestartSec=10
@@ -17,7 +17,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/mykaki-home/data
+ReadWritePaths=/var/lib/yiyu-mijia/data
 
 [Install]
 WantedBy=multi-user.target

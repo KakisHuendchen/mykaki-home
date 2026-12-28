@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
 import automation_devices as devices
 from automation_engine import Engine
 
-DATA = Path('/var/lib/mykaki-home')
+DATA = Path('/var/lib/yiyu-mijia')
 STORE = DATA/'automation.sqlite3'
 PROFILE = DATA/'mijia-cloud'
 NODE = '/usr/bin/node'

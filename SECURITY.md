@@ -19,6 +19,6 @@
 
 请先停用受影响的连接，并从米家检查已启用的自动化。若登录或配对凭据疑似泄露，请撤销相关登录或停用相应私人服务。仅删除插件不会撤销已保存的自动化。
 
-请优先在仓库的 **Security → Report a vulnerability** 中[私下提交报告](https://github.com/KakisHuendchen/mykaki-home/security/advisories/new)。如果该入口尚不可用，只开一个请求私密联系方式的普通 Issue，先不要写漏洞细节。
+请优先在仓库的 **Security → Report a vulnerability** 中[私下提交报告](https://github.com/KakisHuendchen/yiyu-mijia/security/advisories/new)。如果该入口尚不可用，只开一个请求私密联系方式的普通 Issue，先不要写漏洞细节。
 
 请提供插件版本、系统、连接方式、预期行为和使用虚构家庭的最小复现步骤。请勿把真实凭据、设备 ID、日志原文、定位信息或可直接访问家庭的 URL 发给维护者。
