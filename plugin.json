@@ -1,13 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "yiyu-mijia",
-  "version": "0.3.1",
-  "description": "默认直连米家，支持发现设备、控制家电及创建原生自动化。可选配自己的服务器，接手米家明确不支持的部分规则。非官方桌面插件。",
+  "version": "0.4.0",
+  "description": "附带自动化场景推理 Skill。默认直连米家，支持发现设备、控制家电及创建原生自动化。可选配自己的服务器，接手米家明确不支持的部分规则。非官方桌面插件。",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "一语联动",
-        "shortDescription": "查询米家设备，控制家电和创建自动化",
+        "shortDescription": "理解日常场景，核对设备、误触发与米家自动化",
         "capabilities": ["Read", "Write"],
         "defaultPrompt": [
           "查一下我的米家设备有哪些在线。",

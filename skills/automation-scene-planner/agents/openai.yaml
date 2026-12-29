@@ -1,0 +1,6 @@
+interface:
+  display_name: "自动化场景推理"
+  short_description: "从一句话推断触发条件，排查误触、手动干预和多设备冲突"
+  default_prompt: "用 $automation-scene-planner 预览“我离开书房后关灯”，考虑其他人还在的情况，先不创建。"
+policy:
+  allow_implicit_invocation: true

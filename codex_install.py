@@ -14,6 +14,15 @@ import launcher as app
 
 MARKET = 'yiyu-mijia-local'
 NAME = 'yiyu-mijia'
+SKILL_FILES = frozenset({
+    'skills/automation-scene-planner/SKILL.md',
+    'skills/automation-scene-planner/agents/openai.yaml',
+})
+
+
+def allowed_path(name):
+    return name in SKILL_FILES or bool(re.fullmatch(
+        r'(?:server/(?:mijia-cloud/(?:scripts/)?)?)?[\w-]+(?:\.[\w-]+)*', name))
 
 
 def locate():
@@ -36,7 +45,7 @@ def checked_source(root):
         digest, sep, name = line.partition('  ')
         path = root/name
         if (not sep or name in data or not re.fullmatch(r'[0-9a-f]{64}', digest) or
-                not re.fullmatch(r'(?:server/(?:mijia-cloud/(?:scripts/)?)?)?[\w-]+(?:\.[\w-]+)*', name)
+                not allowed_path(name)
                 or path.resolve()!=path or not path.is_file() or path.stat().st_size>2000000):
             raise app.Error('安装清单或路径有误。')
         blob = path.read_bytes()
@@ -46,6 +55,7 @@ def checked_source(root):
     manifest = json.loads(data['plugin.json'])
     version = manifest['version']
     if (manifest['name'] != NAME or not re.fullmatch(r'\d+\.\d+\.\d+',version) or
+            not SKILL_FILES <= data.keys() or
             not {'mcp.json','launcher.py','server/portable_mcp.py'} <= data.keys()):
         raise app.Error('插件清单无效。')
     return version,data
@@ -100,7 +110,7 @@ def install(cli):
     result = run('add',NAME+'@'+MARKET)
     if result.get('version')!=version or result.get('pluginId')!=NAME+'@'+MARKET:
         raise app.Error('未确认安装版本，请检查 Codex 的插件列表。')
-    print('已安装 一语联动 '+version+'。请新开本地 Codex 对话，先说“用本地米家插件列出设备”。')
+    print('已安装 一语联动 '+version+'。已包含自动化场景推理 Skill。请新开本地 Codex 对话，试试“我离开书房后关灯，先推演，别创建”。')
 
 
 def offer():

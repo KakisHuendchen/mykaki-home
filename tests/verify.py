@@ -15,6 +15,8 @@ def main():
     version, files = codex_install.checked_source(ROOT)
     missing = [p for p in (ROOT / 'server').rglob('*')
                if p.suffix in ('.py', '.mjs') and p.relative_to(ROOT).as_posix() not in files]
+    missing.extend(p for p in (ROOT / 'skills').rglob('*')
+                   if p.is_file() and p.relative_to(ROOT).as_posix() not in files)
     if missing:
         raise SystemExit(f'Unlisted sources: {missing}')
     print(f'Verified installer payload {version} ({len(files)} files)', flush=True)

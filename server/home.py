@@ -176,7 +176,7 @@ def dispatch(req):
         versions = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
         result = {"protocolVersion": v if v in versions else versions[0],
                   "capabilities": {"tools": {"listChanged": False}},
-                  "serverInfo": {"name": "yiyu-mijia", "version": "0.3.1"}}
+                  "serverInfo": {"name": "yiyu-mijia", "version": "0.4.0"}}
     elif method == "ping":
         result = {}
     elif method == "tools/list":

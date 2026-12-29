@@ -2,7 +2,7 @@
 
 **用一句话，创建米家自动化。** 在 Codex 或支持本地 MCP 的客户端中使用，默认直连米家，无需自建服务器。
 
-[下载 0.3.1 预览版](https://github.com/KakisHuendchen/yiyu-mijia/releases/download/v0.3.1-preview.1/yiyu-mijia-0.3.1-preview.zip) · [安装](#安装) · [设备与规则](#设备与规则) · [可选服务器](SERVER.md) · [隐私和安全](SECURITY.md)
+[下载 0.4.0 预览版](https://github.com/KakisHuendchen/yiyu-mijia/releases/download/v0.4.0-preview.1/yiyu-mijia-0.4.0-preview.zip) · [场景推理](#场景推理) · [安装](#安装) · [设备与规则](#设备与规则) · [可选服务器](SERVER.md) · [隐私和安全](SECURITY.md)
 
 > “我到书桌前，就帮我打开挂灯。”
 >
@@ -19,6 +19,23 @@
 | 以后都这样 | 有无重复或冲突，米家是否已保存并启用这条规则 |
 
 上面的动作靠人体移动事件触发。有人经过也可能亮灯，静坐时未必有新事件。想实现“只有我本人在座才开灯”，单靠这个传感器办不到。
+
+## 场景推理
+
+“房间冷了就开空调。”如果客人进来拿件东西，空调也要开吗？如果你先坐下、过了一会儿才降温，又该靠什么触发？
+
+0.4.0 随包提供 [自动化场景推理 Skill](skills/automation-scene-planner/SKILL.md)。用向导安装至 Codex 后，像平时一样说目标即可。助手先找最容易误判的情形，再核实能区分它的信号。清楚的定时指令直接核对，复杂场景才继续查条件。
+
+| 可以直接拿来试的话 | 要核对的关键情况 |
+| --- | --- |
+| “我离开书房就关灯。” | 其他人是否还在？久坐不动和离开可能产生相同的读数。 |
+| “洗完衣服通知我一次。” | 区分完成、暂停和中途取消，同一轮完成消息重复送达也只提醒一次。 |
+| “天黑了，我回家就开玄关灯。” | 先到家后天黑是否也应开？已经手动关闭时要避免立即重开。 |
+| “每天晚上九点开阳台灯。” | 只核对时间、目标和已有规则，保留简单指令的原意。 |
+
+第一次建议在句尾加“**只推演，不创建**”。也可以明确说“用 `$automation-scene-planner` 盲测这个场景”。可以先看[更多验收例子](docs/scene-checks.md)。
+
+**能推演的场景多于当前能写入的规则。** 执行仍受现有米家工具和设备能力限制，详见[设备与规则](#设备与规则)。缺条件时应说明限制并停在方案。Skill 本身没有定时器、监测进程或账号权限，不会自动加装传感器。使用配对服务器前，先确认是否需要每分钟检查。只接受事件触发时请说明“不要轮询”。
 
 ## 安装
 
@@ -41,10 +58,10 @@ codex plugin --help
 
 </details>
 
-1. **打开向导。** 解压[发布包](https://github.com/KakisHuendchen/yiyu-mijia/releases/tag/v0.3.1-preview.1)，在 Mac 双击 `安装与设置.command`。也可以在解压目录执行 `python3.12 -IB wizard.py`。
+1. **打开向导。** 解压[发布包](https://github.com/KakisHuendchen/yiyu-mijia/releases/tag/v0.4.0-preview.1)，在 Mac 双击 `安装与设置.command`。也可以在解压目录执行 `python3.12 -IB wizard.py`。
 2. **选 1 直连米家。** 首次安装按回车就是直连。选择一个插件目录之外、仅你可访问的数据目录，存放运行环境与登录资料。
 3. **扫一次码。** 按回车显示二维码，用手机米家 App 扫码并确认，再回到终端按回车。认证信息保存在所选目录。
-4. **连接 Codex。** 向导检测到 Codex 命令行时，输入 `C` 启用本地插件。新开一个本地对话，试试“用本地米家插件列出我的设备”。如果没有出现安装选项，请用下面的手动连接方式。
+4. **连接 Codex。** 向导检测到 Codex 命令行时，输入 `C` 启用本地插件和随附的场景推理 Skill。新开一个本地对话，试试“用本地米家插件列出我的设备”。如果没有出现安装选项，请用下面的手动连接方式。
 
 <details>
 <summary>从源码安装</summary>
@@ -55,7 +72,7 @@ cd yiyu-mijia
 python3.12 -IB wizard.py
 ```
 
-从上面第 2 步继续。已安装 0.3.1 的用户无需重复安装。
+从上面第 2 步继续。已有旧版的用户可以从新版解压目录运行向导，按提示保留原连接，最后选 `C` 更新 Codex 插件。新开对话后再试。不要同时启用两套指向同一家庭的连接。
 
 </details>
 
@@ -74,6 +91,8 @@ python3.12 -IB wizard.py
   }
 }
 ```
+
+只配置 stdio 连接不会自动注册 Skill。支持本地技能的客户端可按自己的方式加载随包的 `skills/automation-scene-planner/` 文件夹。仅安装技能不会建立米家连接。
 
 重启客户端后，应能发现 [10 项工具](docs/tools.md)。客户端若读不到终端的 PATH，可以把 `command` 换成 `command -v python3.12` 返回的绝对路径。
 
@@ -154,10 +173,10 @@ codex plugin marketplace remove yiyu-mijia-local
 <details>
 <summary>校验发布包</summary>
 
-在[发布页](https://github.com/KakisHuendchen/yiyu-mijia/releases/tag/v0.3.1-preview.1)下载 ZIP 和对应的 `.sha256` 文件。将两者保存在同一目录，在该目录的终端运行以下命令。看到 `OK` 即表示文件与发布附件一致。不要用 GitHub 自动生成的源码包代替发布附件。
+在[发布页](https://github.com/KakisHuendchen/yiyu-mijia/releases/tag/v0.4.0-preview.1)下载 ZIP 和对应的 `.sha256` 文件。将两者保存在同一目录，在该目录的终端运行以下命令。看到 `OK` 即表示文件与发布附件一致。不要用 GitHub 自动生成的源码包代替发布附件。
 
 ```sh
-shasum -a 256 -c yiyu-mijia-0.3.1-preview.zip.sha256
+shasum -a 256 -c yiyu-mijia-0.4.0-preview.zip.sha256
 ```
 
 </details>
