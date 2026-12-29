@@ -17,6 +17,8 @@ gateway-token
 host-instance
 pairing-key
 receipts/
+home-memory-*.json
+.home-memory-*
 codex-local/
 mi-home-cli/
 profiles/

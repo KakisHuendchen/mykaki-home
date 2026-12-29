@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "yiyu-mijia",
-  "version": "0.4.0",
-  "description": "附带自动化场景推理 Skill。默认直连米家，支持发现设备、控制家电及创建原生自动化。可选配自己的服务器，接手米家明确不支持的部分规则。非官方桌面插件。",
+  "version": "0.6.1",
+  "description": "附带自动化场景推理 Skill。默认直连米家，支持发现设备、控制家电及创建原生自动化。支持按次授权检查已有自动化、家庭记忆、复合条件、多动作、冲突核对与按需诊断，可选配自己的服务器。新规则不会自动转为轮询。非官方桌面插件。",
   "extensions": {
     "com.openai": {
       "interface": {

@@ -33,6 +33,8 @@ class Backend:
         Only an explicit rejection of our disabled CREATE can qualify. Never
         generalize it to failed updates, missing receipts, timeouts or 401s.
         """
+        if rule.get('native_extra'):
+            return False
         folder = PROFILE / 'receipts'
         if not folder.is_dir() or folder.resolve() != folder:
             return False
@@ -82,33 +84,55 @@ class Backend:
         return (trigger['src'] == 'device' and trigger['extra_json']['did'] == sensor['did'] and
                 trigger['key'] == f"prop.{sensor['siid']}.{sensor['piid']}")
 
-    def native(self, op, rule=None, rid='', native_id='', enabled=None):
+    def native(self, op, rule=None, rid='', native_id='', enabled=None, scope=None):
         if not (PROFILE/'auth.json').is_file():
             return {'status':'unavailable'}
         job = dict(op=op, rule=rule, rid=rid, native_id=native_id, enabled=enabled)
+        module = {'audit':'scene_audit.mjs','diagnose':'scene_diagnosis.mjs', 'overview':'scene_overview.mjs'}.get(op,'native_mijia.mjs')
+        if op in ('overview','audit'):
+            job = dict(op=op, rule=rule)
+        if op == 'diagnose':
+            job['scope'] = scope
         payload = json.dumps({k:v for k,v in job.items() if v is not None},
                              ensure_ascii=False, allow_nan=False).encode()
-        child = subprocess.run([NODE, str(ROOT/'native_mijia.mjs')], input=payload,
-             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=17, cwd=ROOT,
+        child = subprocess.run([NODE, str(ROOT/module)], input=payload,
+             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=35 if op == 'audit' else 17, cwd=ROOT,
              env=dict(PATH='/usr/bin:/bin', HOME=str(DATA), LANG='C.UTF-8',
                       MIJIA_DATA_DIR=str(PROFILE), MIJIA_REGION='cn', RISI_MIJIA_TZ='Asia/Shanghai'))
-        if child.returncode or len(child.stdout) > (96000 if op == 'catalog' else 4096):
+        if child.returncode or len(child.stdout) > {'catalog':96000,'overview':32000,'audit':106000}.get(op,4096):
             return {'status':'unknown'}
         raw = json.loads(child.stdout)
+        if op == 'audit':
+            import household
+            return household.checked_audit(raw, rule['scope'])
+        if op in ('diagnose','overview'):
+            allowed = ('status', 'note') if op == 'diagnose' else ('status',)
+            if not isinstance(raw, dict):
+                return {'status':'unknown'}
+            if op == 'diagnose' and raw.get('status') == 'history':
+                allowed += ('enabled','records','last_at')
+            elif op == 'overview' and raw.get('status') == 'overview':
+                allowed += ('total','enabled','names','duplicate_names','duplicate_definitions')
+            elif raw.get('status') not in ('missing','unsupported','conflict','unknown','unavailable'):
+                return {'status':'unknown'}
+            return {key:raw[key] for key in allowed if key in raw}
         if op == 'catalog' and isinstance(raw,dict) and raw.get('status') == 'catalog':
             return {key:raw[key] for key in ('status','actions','triggers')}
         if not isinstance(raw,dict) or raw.get('status') not in {
-                'found','missing','unsupported','conflict','unknown','unavailable','ready','rejected'}:
+                'found','missing','unsupported','conflict','unknown','unavailable','ready','rejected','deleted'}:
             return {'status':'unknown'}
         if raw.get('possibleOverlap') is True:
             self.possible_overlap = True
-        return {key:raw[key] for key in ('status','native_id','enabled') if key in raw}
+        return {key:raw[key] for key in ('status','native_id','enabled','conflict_reason','possibleOverlap') if key in raw}
 
     def probe(self, rule, rid, native_id=''):
         return self.native('probe', rule, rid, native_id)
 
     def create(self, rule, rid):
         return self.native('create', rule, rid)
+
+    def delete(self, rule, rid, native_id):
+        return self.native('delete', rule, rid, native_id)
 
     def switch(self, rule, rid, native_id, enabled):
         return self.native('switch', rule, rid, native_id, enabled)
@@ -143,6 +167,7 @@ def device_request(op, params, backend):
     if keyword and result.get('native',{}).get('status') == 'catalog':
         for part in ('actions','triggers'):
             result['native'][part] = [x for x in result['native'][part] if x.get('key') in keys
+                                      or any(x.get('key') == p['name'] for p in result.get('properties', []))
                                       or keyword in x['name'].casefold() or keyword in x.get('key','').casefold()]
     if len(json.dumps(result)) > 248000:
         return {'ok':False,'error':'设备返回了大量能力，请用 filter_by 按完整属性、服务名称或操作编号查询。'}
@@ -157,18 +182,16 @@ def handle(args):
         if op in ('device_capabilities','device_read','device_preview','device_execute'):
             result = device_request(op[7:], params, backend)
             return 0, dict(result, source='mykaki_rules', queried_at=devices.home.stamp())
-        engine = Engine(STORE, backend)
-        if op in ('preview','create'):
-            mode = params.pop('mode','auto')
-            if mode not in ('auto','native_only','native_disabled'):
-                raise devices.InputError('执行模式无效。')
-            rule = devices.resolve(params)
-            if mode == 'auto' and (devices.is_event(rule) or (rule['action'] == 'property' and not rule['target'].get('readable'))):
-                mode = 'native_only'
-            if mode != 'auto':
-                rule = dict(rule,mode=mode)
-            out = engine.run(op, rule)
-        elif op in ('check','pause','resume') and set(params)=={'rid'} and re.fullmatch('[0-9a-f]{8}',str(params['rid'])):
+        import household
+        import plan_guard
+        engine = None if op in ('overview','memory_list','audit') else Engine(STORE, backend)
+        if op in ('overview', 'memory_list', 'memory_write', 'audit'):
+            out = household.context(op, params, DATA, backend, engine)
+        elif op == 'diagnose' and set(params) == {'rid'} and isinstance(params['rid'], str) and re.fullmatch('[0-9a-f]{8}',params['rid']):
+            out = household.diagnose(engine, backend, params['rid'])
+        elif op in ('preview','create'):
+            out = plan_guard.evaluate(engine, op, params)
+        elif op in ('check','pause','resume','delete') and set(params)=={'rid'} and re.fullmatch('[0-9a-f]{8}',str(params['rid'])):
             out = engine.run(op,rid=params['rid'])
         elif op=='list' and not params:
             out = engine.run(op)
@@ -182,8 +205,8 @@ def handle(args):
         out = {'ok':False, 'status':'invalid', 'error':str(e)}
     except Exception:
         out = {'ok':False, 'status':'unknown', 'error':'自动化结果未确认，请检查清单，不自动重试。'}
-    if getattr(backend, 'possible_overlap', False):
-        out['warning'] = '该设备已有触发方式不同的米家联动，偶尔可能在同一分钟执行。'
+    if getattr(backend, 'possible_overlap', False) is True and out.get('ok') and out.get('status') != 'duplicate':
+        out['warning'] = '该设备已有同向联动，可能重复执行。'
         if params.get('property') == 'event.motion' and params.get('action') == 'on':
             out['warning'] += '手动关灯后，再次检测到移动时会重新打开。'
     return 0, dict(out,source='mykaki_rules',timezone='Asia/Shanghai')

@@ -35,6 +35,13 @@ function resultRow(row, d, action = false) {
 
 export async function handle(job, client, validateValue) {
   const { op, device: d, siid, piid, aiid, value, inputs } = job;
+  if (op === 'household') {
+    const uid = key((await client.cloud.load()).userId);
+    check(/^[1-9]\d*$/.test(uid));
+    const rows = await handle({op:'inventory'}, client, validateValue);
+    check(uid === key((await client.cloud.load()).userId));
+    return {uid, rows};
+  }
   if (op === 'inventory') {
     const result = [];
     for (const h of await client.homes()) {

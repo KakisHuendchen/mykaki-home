@@ -30,6 +30,7 @@ class AutomationDeviceTests(TestCase):
         self.api = FakeCloud()
         self.enterContext(patch.object(mod.home, 'CloudApi', return_value=self.api))
         store = self.enterContext(patch.object(mod.home, 'SpecStore')).return_value.__enter__.return_value
+        self.store = store
         self.lamp = dict(did='lamp', name='台灯', room_name='书房', home_name='测试',
                          home_id='home-one', online=True, model='yeelink.light.lamp15',
                          urn='urn:miot-spec-v2:device:light:1', token='PRIVATE')
@@ -256,3 +257,228 @@ class AutomationDeviceTests(TestCase):
         self.api.apply = False
         self.assertFalse(mod.fire(rule))
         self.assertEqual(len(self.api.writes), 1)
+
+    def add_curtain(self):
+        # Reversed values and a write-only motor catch hard-coded device defaults.
+        curtain = self.devices['curtain'] = dict(self.lamp, did='curtain', name='窗帘伴侣',
+            model='fixture.curtain', urn='urn:miot-spec-v2:device:curtain:1')
+        motor = dict(prop(1, 'motor-control', 'uint8'), access=['write'])
+        motor['value-list'] = [dict(value=n, description=label)
+                               for n, label in [(3, '关闭'), (6, 'Open'), (2, 'Pause')]]
+        curtain_spec = spec(curtain, 'curtain', 2, [motor,
+            prop(2, 'target-position', 'uint8', 'percentage', [0, 100, 1], True)])
+        lookup = {self.lamp['urn']: self.light_spec, self.sensor['urn']: self.sensor_spec,
+                  curtain['urn']: curtain_spec}
+        self.store.get.side_effect = lambda urn, **kwargs: lookup[urn]
+        return curtain_spec
+
+    def test_open_close_use_real_motor_enum_preserving_explicit_position(self):
+        s = self.add_curtain()
+        for act, value in [('on', 6), ('off', 3)]:
+            r = mod.resolve(dict(self.clock, query='窗帘', action=act))
+            self.assertEqual((r['target']['property'],r['action'],r['value']),
+                             ('curtain.motor-control','property',value))
+            self.assertFalse(r['target']['readable'])
+        exact = mod.resolve(dict(self.clock, query='窗帘伴侣', action='property',
+                                 operation='curtain.target-position', value=100))
+        self.assertEqual((exact['target']['piid'],exact['value']), (2,100))
+        s.properties[0].value_list[0].description = '打开'
+        self.reject(dict(self.clock, query='窗帘'))
+        self.devices['other'] = dict(self.devices['curtain'],did='other',name='第二个窗帘')
+        self.reject(dict(self.clock, query='窗帘'))
+
+    def test_preserve_exact_date_and_ordered_actions_in_one_plan(self):
+        self.add_curtain()
+        options = dict(self.clock, once_date='2032-02-29', actions=[
+            dict(query='读书灯', action='brightness', value=30),
+            dict(query='窗帘', action='off')])
+        plan = mod.resolve(options)
+        self.assertEqual(plan['weekdays'],[6])
+        self.assertEqual(plan['action'],'on')
+        more = plan['native_extra']
+        self.assertEqual((more['once_date'], more['conditions'], more['logic']),
+                         ('2032-02-29', [], 'all'))
+        self.assertEqual([(step['target']['name'], step['action'], step['value'])
+                          for step in more['actions']],
+                         [('台灯','brightness',30),('窗帘伴侣','property',3)])
+        self.assertEqual(self.session.call_count, 1)
+        self.assertFalse(mod.fire(plan))
+        self.assertIsNone(mod.read(plan))
+        self.assertFalse(self.api.history)
+
+    def test_nested_actions_checked_for_duplicates_and_scope(self):
+        self.add_curtain()
+        for step in [dict(query='台灯',action='off'),
+                     dict(query='台灯',action='property',operation='light.on',value=True),
+                     dict(query='台灯',action='brightness',value=101),
+                     dict(query='窗帘伴侣',action='property',operation='curtain.target-position',value=105),
+                     dict(query='窗帘伴侣',action='on',room='卧室')]:
+            self.reject(dict(self.clock,actions=[step]))
+        self.devices['curtain']['home_id']='another'
+        self.reject(dict(self.clock,actions=[dict(query='窗帘伴侣',action='on')]))
+        self.devices['curtain']['home_id']='home-one'
+        self.reject(dict(self.clock,query='窗帘',actions=[dict(query='窗帘伴侣',action='property',
+                                                   operation='curtain.target-position',value=0)]))
+
+    def test_self_and_bad_structures_stop_before_inventory(self):
+        one = dict(sensor='传感器',property='sensor.temperature',operator='lt',threshold=18)
+        for p in [dict(presence='self'),dict(presence='unknown'),dict(actions=[]),
+                  dict(actions=[dict(query='台灯', action='on',sensor='传感器')]),
+                  dict(actions=[dict(query='台灯',action='on')]*6),
+                  dict(once_date='2031-02-29'),dict(once_date='2032-02-29',weekdays=[0]),
+                  dict(logic='all'),dict(conditions=[one]),dict(conditions=[],logic='all'),
+                  dict(conditions=[dict(one,query='台灯')],logic='all'),
+                  dict(conditions=[one],logic='any'),dict(conditions=[one]*7,logic='all'),
+                  dict(conditions=[dict(sensor='传感器',property='sensor.temperature')],logic='all'),
+                  dict(conditions=[dict(sensor='书桌',property='event.motion')],logic='all')]:
+            self.reject(dict(self.clock, **p))
+        self.session.assert_not_called()
+
+    def test_occupancy_is_not_inferred_from_motion_or_a_different_room(self):
+        state = self.sensor_spec.properties[1]
+        params = dict(self.clock,at='',sensor='传感器',property='sensor.motion-detected',
+                      presence='occupied')
+        self.reject(params)
+        state.name = 'presence-state'
+        params['property']='presence-state'
+        self.reject(params)
+        self.sensor['room_name']='书房'
+        self.reject(params)  # Equal room names without room IDs are insufficient.
+        self.lamp['room_id'] = self.sensor['room_id'] = 'study'
+        self.assertEqual(mod.resolve(params)['sensor']['property'],'sensor.presence-state')
+        self.reject(dict(params,threshold=0))
+        self.reject(dict(params,presence='movement'))
+        self.reject(dict(params,presence='self'))
+        self.reject(dict(self.clock,presence='occupied'))
+        present = dict(sensor='传感器',property='presence-state',threshold=1)
+        cold = dict(sensor='传感器',property='temperature',operator='lt',threshold=18)
+        self.reject(dict(self.clock,at='',conditions=[present,cold],logic='any',presence='occupied'))
+        r=mod.resolve(dict(self.clock,at='',conditions=[cold,present],logic='all',presence='occupied'))
+        self.assertEqual(r['native_extra']['conditions'][0]['sensor']['property'],'sensor.presence-state')
+        self.assertFalse(self.api.history)
+
+    def add_ac(self):
+        self.lamp['room_id'] = 'study'
+        self.devices['pir'] = dict(self.lamp, did='pir', name='人体书桌', urn='',
+                                   model='lumi.sensor_motion.v2')
+        ac = self.devices['ac'] = dict(self.lamp, did='ac', name='冷暖机',
+            model='fixture.climate', urn='urn:miot-spec-v2:device:air-conditioner:1')
+        mode = prop(3, 'mode', 'uint8', writable=True)
+        mode['value-list'] = [dict(value=0, description='Auto'), dict(value=4, description='Heat')]
+        ac_spec = spec(ac, 'air-conditioner', 2, [prop(1, 'on', 'bool', writable=True), mode])
+        lookup = {self.lamp['urn']: self.light_spec, self.sensor['urn']: self.sensor_spec,
+                  ac['urn']: ac_spec}
+        self.store.get.side_effect = lambda urn, **kwargs: lookup[urn]
+        return dict(query='冷暖机', action='property', operation='p.2.1', value=True)
+
+    def test_scene_skill_sample_resolves_as_disabled_two_action_preview(self):
+        # Exercise the actual conversation example with synthetic, same-room devices.
+        import asyncio
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import portable_mcp
+        import automation_runtime as rt
+        from test_automation_integration import Server
+        from test_automation_engine import found
+
+        self.add_ac()
+        self.devices['pir']['name'] = '书桌人体'
+        self.devices['ac']['name'] = '空调'
+        self.sensor.update(name='温湿度计', room_id='study', room_name='书房')
+        urn = self.devices['ac']['urn']
+        ac = spec(self.devices['ac'], 'air-conditioner', 2, [
+            prop(1, 'on', 'bool', writable=True),
+            prop(4, 'target-temperature', 'float', 'celsius', [16,30,1], True)])
+        self.store.get.side_effect = lambda code, **kwargs: ac if code == urn else self.sensor_spec
+        root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, MI_HOME_CONFIG_DIR=str(root)))
+        self.enterContext(patch.multiple(rt, DATA=root, STORE=root/'test.db', PROFILE=root/'empty'))
+        backend = self.enterContext(patch.object(rt,'Backend')).return_value
+        backend.probe.return_value = dict(status='ready')
+        backend.create.return_value = found(False)
+        mcp = Server()
+        portable_mcp.register(mcp)
+        args = dict(name='桌前移动且低温',room='书房',mode='native_disabled',presence='movement',logic='all',
+                    conditions=[dict(sensor='书桌人体',sensor_room='书房',property='event.motion'),
+                                dict(sensor='温湿度计',sensor_room='书房',property='temperature',operator='lt',threshold=18)],
+                    query='空调',action='property',operation='air-conditioner.on',value=True,
+                    actions=[dict(query='空调',room='书房',action='property',operation='air-conditioner.target-temperature',value=24)])
+        preview = asyncio.run(mcp.tools['mijia_automation_preview'][0](**args))
+        self.assertEqual(preview['status'],'preview',preview)
+        self.assertEqual(preview['rule']['condition_count'],2)
+        self.assertEqual(preview['rule']['action_count'],2)
+        args.update(preview_id=preview['preview_id'])
+        create = mcp.tools['mijia_automation_create'][0]
+        changed = dict(args,actions=[dict(args['actions'][0],value=25)])
+        self.assertEqual(asyncio.run(create(**changed))['status'],'preview_required')
+        backend.create.assert_not_called()
+        result = asyncio.run(create(**args))
+        self.assertEqual(result['rule']['state'],'paused')
+        backend.create.assert_called_once()
+        backend.switch.assert_not_called()
+        backend.fire.assert_not_called()
+        self.assertFalse(self.api.writes)
+
+    def test_ac_motion_requires_explicit_intent_including_later_actions(self):
+        power = self.add_ac()
+        mode = dict(power, operation='p.2.3', value=4)
+        event = dict(sensor='书桌', property='event.motion')
+        turn_on = dict(name='有人开空调', **event, **power)
+        later = dict(self.clock, at='', actions=[mode], **event)
+        for args in (turn_on, later):
+            self.reject(args)
+            self.reject(dict(args, presence='occupied'))
+            self.reject(dict(args, presence='self'))
+            self.assertEqual(mod.resolve(dict(args, presence='movement'))['sensor']['did'], 'pir')
+        self.devices['ac']['room_id'] = 'other'
+        self.reject(dict(later, presence='movement'))
+        self.devices['ac']['room_name'] = '客厅'
+        self.reject(dict(later, presence='movement', actions=[dict(mode, room='客厅')]))
+        self.assertFalse(self.api.history)
+
+    def test_ac_presence_in_guards_and_temperature_only(self):
+        power = self.add_ac()
+        cold = dict(sensor='传感器', property='temperature', operator='lt', threshold=18)
+        self.assertTrue(mod.resolve(dict(name='只按温度', **cold, **power))['value'])
+        self.sensor.update(room_name='书房', room_id='study')
+        self.sensor_spec.properties[1].name = 'occupancy-state'
+        occupancy = dict(sensor='传感器', property='p.4.2', threshold=1)
+        args = dict(name='有人且冷', conditions=[cold, occupancy], logic='all', **power)
+        self.reject(args)
+        self.reject(dict(args, presence='movement'))
+        self.reject(dict(args, presence='occupied', logic='any'))
+        self.assertTrue(mod.resolve(dict(args, presence='occupied'))['value'])
+        self.sensor.update(room_id='other')
+        self.reject(dict(args, presence='occupied'))
+        self.assertFalse(self.api.history)
+
+    def test_trigger_and_guards_are_distinct_and_use_single_inventory(self):
+        self.lamp['room_id'] = 'study'
+        self.devices['pir'] = dict(self.lamp,did='pir',name='人体书桌',urn='',model='lumi.sensor_motion.v2')
+        event = dict(sensor='书桌',property='event.motion')
+        cold = dict(sensor='传感器',property='temperature',operator='lt',threshold=18)
+        dark = dict(sensor='传感器',property='illumination',operator='lt',threshold=30)
+        arg = dict(self.clock,at='',conditions=[event,cold],logic='all',presence='movement')
+        r=mod.resolve(arg)
+        self.assertEqual(r['sensor']['name'],'人体书桌')
+        guard, = r['native_extra']['conditions']
+        self.assertEqual((guard['sensor']['property'],guard['operator'],guard['threshold']),
+                         ('sensor.temperature','lt',18))
+        self.assertNotIn('once_date',r['native_extra'])
+        self.assertEqual(self.session.call_count,1)
+        self.reject(dict(arg,logic='any'))
+        self.reject(dict(arg,conditions=[cold,event]))
+        self.reject(dict(arg,sensor='传感器',property='temperature'))
+        self.reject(dict(arg,presence='occupied'))
+        self.reject(dict(arg,presence='self'))
+        self.reject(dict(arg,presence='movement',conditions=[cold,dark]))
+        self.reject(dict(self.clock,conditions=[cold,cold],logic='all'))
+        self.reject(dict(self.clock,conditions=[dict(cold,property='p.4.2',operator='eq',threshold=1)],logic='all'))
+        tick=mod.resolve(dict(self.clock,conditions=[cold,dark],logic='all'))
+        self.assertEqual((tick['at'],tick['sensor'],len(tick['native_extra']['conditions'])),('18:05',None,2))
+        either=mod.resolve(dict(self.clock,at='',conditions=[cold,dark],logic='any'))
+        self.assertEqual(either['native_extra']['logic'],'any')
+        self.assertIsNone(mod.read(either))
+        self.assertFalse(mod.fire(either))
+        self.assertFalse(self.api.history)

@@ -48,7 +48,13 @@ class Session(AbstractContextManager):
         return response['result']
 
     def fetch_all(self):
-        rows = self._request('inventory')
+        return self._registry(self._request('inventory'))
+
+    def household(self):
+        result = self._request('household')
+        return dict(self._registry(result['rows']), uid=result['uid'])
+
+    def _registry(self, rows):
         devices = {}
         for row in rows:
             did = row['did']

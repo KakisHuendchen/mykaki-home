@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import stat
 import sys
-import time
 
 # The installed directory contains home.py beside this file. In the checkout it
 # lives one level above cloud/. Support Python -I without trusting the caller cwd.
@@ -81,7 +80,8 @@ def parse(line):
         return None
     name, args = req['name'], req['args']
     if name == 'mijia_automation':
-        if isinstance(args,dict) and args.get('op') in ('preview','create','check','list','pause','resume',
+        if isinstance(args,dict) and args.get('op') in ('preview','create','check','list','pause','resume','delete',
+                'overview','memory_list','memory_write','diagnose','audit',
                 'device_capabilities','device_read','device_preview','device_execute'):
             return name, args
         return None
@@ -211,10 +211,8 @@ def light(api, devices, spec_for, args):
     try:
         reply=match(api.set_props([dict(key,value=target)]))
         if reply.get('code') in (0,1):
-            for delay in (0.35,0.9,1.5):
-                time.sleep(delay)
-                if read()==target:
-                    return dict(out,changed=True)
+            if read()==target:
+                return dict(out,changed=True)
     except Exception:
         pass
     return {'verified':False,'error':'无法确认灯具是否已改变，请查状态，不要自动重复执行。'}

@@ -103,29 +103,30 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_native_first_and_no_duplicate(self):
         self.backend.probe.return_value=dict(status='ready')
-        out = await self.invoke(mode='auto')
+        preview = await self.invoke('preview', mode='auto')
+        out = await self.invoke(mode='auto', preview_id=preview['preview_id'])
         self.assertEqual((out['rule']['route'],out['rule']['state']),('native','active'))
-        self.assertEqual((await self.invoke(mode='auto'))['status'],'duplicate')
+        self.backend.probe.return_value = found(True)
+        self.assertEqual((await self.invoke('preview',mode='auto'))['status'],'duplicate')
         self.backend.create.assert_called_once()
         self.assertEqual(runtime.Engine(runtime.STORE,self.backend).tick(MON)['fired'],0)
 
-    async def test_fallback_only_on_paired_server(self):
-        out = portable.selected_route(self.desktop,None,'mijia_automation',dict(op='create',mode='auto'))
+    async def test_unsupported_cannot_schedule_on_desktop_or_paired_server(self):
+        out = portable.selected_route(self.desktop,None,'mijia_automation',dict(op='preview',mode='auto'))
         self.assertEqual(out['status'],'unsupported')
+        self.assertEqual((await self.invoke('preview',mode='auto'))['status'],'unsupported')
+        self.assertEqual((await self.invoke(mode='auto'))['status'],'preview_required')
         self.assertEqual((await self.invoke('list'))['rules'],[])
-        rule = (await self.invoke(mode='auto'))['rule']
-        self.assertEqual((rule['route'],rule['state']),('local','active'))
-        for expected in (1,0):
-            self.assertEqual(runtime.Engine(runtime.STORE,self.backend).tick(MON)['fired'],expected)
-        self.backend.fire.assert_called_once()
+        self.assertEqual(runtime.Engine(runtime.STORE,self.backend).tick(MON)['fired'],0)
+        self.backend.fire.assert_not_called()
         self.backend.create.assert_not_called()
 
     async def test_uncertainty_never_falls_back(self):
         for mode in ('native_only','native_disabled'):
-            self.assertEqual((await self.invoke(mode=mode))['status'],'unsupported')
+            self.assertEqual((await self.invoke('preview',mode=mode))['status'],'unsupported')
         for code in ('unknown','conflict','unavailable','auth','timeout'):
             self.backend.probe.return_value = dict(status=code)
-            self.assertFalse((await self.invoke())['ok'])
+            self.assertFalse((await self.invoke('preview'))['ok'])
         self.assertFalse((await self.invoke('list'))['rules'])
         self.backend.create.assert_not_called()
         self.backend.fire.assert_not_called()

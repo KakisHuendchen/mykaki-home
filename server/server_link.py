@@ -22,7 +22,8 @@ class LinkError(Exception):
 _FILE = 'server-link.json'
 _HEADER = 'X-Mykaki-Instance'
 _MAX_REPLY = 262144
-_OPS = ('preview', 'create', 'check', 'list', 'pause', 'resume',
+_OPS = ('preview', 'create', 'check', 'list', 'pause', 'resume', 'delete',
+        'overview','memory_list','memory_write','diagnose','audit',
         'device_capabilities', 'device_read', 'device_preview', 'device_execute')
 _URL_ERROR = '请填写 HTTPS 服务器根地址或以 /mcp 结尾的地址，不能包含账号、参数或片段。'
 _BAD_FILE = '服务器配置异常或权限不正确，已停止。请检查独立数据目录内的 server-link.json。'
@@ -96,7 +97,13 @@ def _allowed(name, args):
     if name == 'handshake':
         return not args
     if name == 'mijia_automation':
-        return args.get('op') in _OPS
+        op = args.get('op')
+        if op == 'audit':
+            return (set(args) == {'op','scope','home'} and args['scope'] in ('rules','usage')
+                    and type(args['home']) is str and len(args['home']) <= 100)
+        if op in ('diagnose','check','pause','resume','delete'):
+            return set(args) == {'op','rid'} and isinstance(args['rid'],str) and bool(re.fullmatch('[0-9a-f]{8}',args['rid']))
+        return op in _OPS
     return (name in ('mijia_devices','mijia_state') and
             all(k in ('query','room','home') and type(v) is str and len(v) <= 100
                 for k, v in args.items()) and

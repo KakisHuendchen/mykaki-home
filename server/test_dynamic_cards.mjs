@@ -2,7 +2,25 @@
 // Synthetic catalogues. No credentials, network, or device writes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildPropertyAction, describeCards, eventKey } from './dynamic_cards.mjs';
+import { buildPropertyAction, describeCards, eventKey, legacyClimate } from './dynamic_cards.mjs';
+
+test('legacy thermostat cards keep strict direction, model, step and units', () => {
+  const item = {model:'cleargrass.sensor_ht.dk1',did:'sample'};
+  const params = {degree:'℃',min_val:-9,max_val:60,interval:1,json_val_tag:'min'};
+  const c = {model:item.model,key:'prop.'+item.model+'.temperature', name:'低于指定温度',
+    sc_id:'473',src:'device',protocol_type:1,value_type:99,attr_new:{attr_id:1001,params}};
+  const encode = (op, v, card=c) => legacyClimate(card,item,'temperature-humidity-sensor.temperature',op,v);
+  assert.deepEqual(encode('lt',18), {key:'prop.temperature',value:{min:-9,max:18}});
+  for (const op of ['lte','gt','gte','eq']) assert.equal(encode(op,18),null);
+  for (const v of [18.5,61,-10,'18']) assert.equal(encode('lt',v),null);
+  for (const change of [{model:'wrong'}, {black_dids:['sample']}, {plug_id:1}, {value_operation:1}])
+    assert.equal(encode('lt',18,{...c,...change}),null);
+  params.json_val_tag='max';
+  c.name='高于指定温度';
+  assert.deepEqual(encode('gt',19), {key:'prop.temperature',value:{min:19,max:60}});
+  params.degree='℉';
+  assert.equal(encode('gt',19),null);
+});
 
 const urn = (kind, name) => 'urn:miot-spec-v2:' + kind + ':' + name + ':example';
 const property = (iid, name, format, meta) =>

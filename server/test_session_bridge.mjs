@@ -70,3 +70,16 @@ test('a wrong property reading is rejected and an unknown write is never retried
   await assert.rejects(run({...plan,device}));
   assert.equal(count,1);
 });
+
+test('household context is pinned across the inventory read', async () => {
+  const f = fixture();
+  f.client.cloud.load = async()=>({userId: 123});
+  const result = await f.run({op:'household'});
+  assert.equal(result.uid, '123');
+  assert.equal(result.rows.length, 1);
+  assert.ok(!JSON.stringify(result).includes('private'));
+  let id = 123;
+  f.client.cloud.load = async()=>({userId: id++});
+  await assert.rejects(f.run({op:'household'}));
+  assert.deepEqual(f.writes, []);
+});

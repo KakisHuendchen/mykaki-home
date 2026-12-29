@@ -133,11 +133,14 @@ def register(mcp, root=None, link=None):
         return selected_route(root, link, name, args)
 
     def automation(op, params):
+        # Paired clients can still be connected to a pre-0.5 host.
+        if op in ('create','preview') and params.get('mode','auto') == 'auto':
+            params = dict(params, mode='native_only')
         result = call('mijia_automation', dict(params,op=op))
-        if op in ('create','preview','check','list','pause','resume'):
+        if op in ('create','preview','check','list','pause','resume','delete'):
             result = dict(result, routing='native_first' if link is not None else 'native_only')
             if link is None and result.get('status') == 'unsupported':
-                result['note'] = '米家不支持该规则，本次没有创建。当前未配置服务器。'
+                result.setdefault('note', '当前直连接口无法完整表示这条规则。没有创建或改用轮询。')
         return result
 
     @mcp.tool(annotations=read)
@@ -186,7 +189,9 @@ async def check_tools(mcp):
         tools = await client.list_tools()
     expected = {'mijia_devices', 'mijia_state', 'mijia_capabilities', 'mijia_property_read',
                 'mijia_control_preview', 'mijia_control', 'mijia_automation_preview',
-                'mijia_automation_create', 'mijia_automation_manage', 'mijia_automations'}
+                'mijia_automation_create', 'mijia_automation_manage', 'mijia_automations',
+                'mijia_home_overview', 'mijia_home_memory', 'mijia_home_memory_update',
+                'mijia_automation_diagnose','mijia_automation_audit'}
     if not expected.issubset(t.name for t in tools):
         raise ConfigurationError('工具清单不完整，请更新完整程序包。')
     return sorted(t.name for t in tools)
@@ -288,13 +293,17 @@ def main(argv=None):
     if hosting and not args.check:
         raise ConfigurationError('此目录只用于自托管服务器，请使用 --serve。')
     from fastmcp import FastMCP
-    instructions = ('优先在米家中创建。仅当明确不支持且服务器可执行时才交给自己的服务器。'
+    instructions = ('通过已配对的主机优先写米家。无法完整表达时只评估已授权推送方案。'
                     if link else '只在米家创建，auto 等同 native_only。未配置备用服务器。')
     mcp = FastMCP('一语联动', instructions=instructions +
                   '自动化需求可使用随包的 automation-scene-planner。明确的定时或单条件直接核对。'
                   '模糊场景先区分谁、何时、持续多久和容易误触的反例，考虑手动覆盖和截止。'
+                  '首次复杂规划查询家庭概况，按房间复用有效记忆，先规划再只问还缺的关键答案。'
+                  '检查全家已有自动化请用 mijia_automation_audit，按次交互授权，检查和改动分开。'
+                  '家庭记忆只保存主人确认的偏好，不保存活动或授权。用户主动问原因时才诊断。'
+                  '创建须带同一连接最新匹配的 preview_id 和全部原参数，停用模式不得丢失。'
                   '按房间筛选设备，再查关键能力并预览。不要为不支持的条件提交简化版本。'
-                  '服务器每分钟检查属于轮询。未获本次许可时只用 native_only 或停在方案。'
+                  '涉及人的请求区分移动、持续在场、本人，传 presence。禁止自动轮询或弱化条件。'
                   '盲测只推演，不能登录新服务或开启监测。'
                   '自行核实后还有多个候选，或缺少影响执行的关键值时，用日常语言询问后再提交。'
                   '用户只要求查看或预览时不要创建。不要把移动等同于身份识别或持续在座。'

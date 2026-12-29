@@ -49,8 +49,14 @@ class EngineTests(TestCase):
         return Engine(self.path, self.b)
 
     def local(self, r=None):
-        self.b.probe.return_value = dict(status='unsupported')
-        return self.run_op('create', r or timer())['rule']['rid']
+        # Only seed rows from an earlier deployment. New rules must never
+        # enable the legacy scheduler, even if Xiaomi declines a scene.
+        r = r or timer()
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
+            rid = 'legacy-' + str(db.execute('SELECT COUNT(*) FROM rules').fetchone()[0])
+            db.execute("INSERT INTO rules(rid,name,body,route,state) VALUES(?,?,?,'local','active')",
+                       (rid, r['name'], json.dumps(r)))
+        return rid
 
     def test_preview_never_writes_and_blocks_ambiguous_inventory(self):
         for code in ('conflict', 'unknown', 'unavailable', 'missing', 'found', 'bogus'):
@@ -73,6 +79,7 @@ class EngineTests(TestCase):
         self.assertEqual(out['status'], 'created')
         rid = out['rule']['rid']
         self.b.switch.assert_called_once_with(timer(), rid, 'PRIVATE-scene', True)
+        self.b.probe.return_value = found(True)
         self.assertEqual(self.restart().run('create', timer(name='换个名字'))['status'], 'duplicate')
         self.b.create.assert_called_once()
         self.assertEqual(self.restart().tick(MON)['fired'], 0)
@@ -134,12 +141,20 @@ class EngineTests(TestCase):
         self.assertEqual(self.restart().tick(MON)['fired'], 0)
         self.b.fire.assert_not_called()
 
-    def test_unsupported_probe_uses_local_and_fires_at_most_once(self):
+    def test_unsupported_probe_never_starts_local(self):
         self.b.probe.return_value = dict(status='unsupported')
-        out = self.run_op('create', timer())
-        self.assertEqual(out['rule']['route'], 'local')
+        for op in ('preview', 'create'):
+            out = self.run_op(op, timer())
+            self.assertEqual(out['status'], 'unsupported')
+            self.assertFalse(out['ok'])
+            self.assertEqual(out['rule']['route'], 'undecided')
+        self.assertEqual(self.run_op('list')['rules'], [])
         self.b.create.assert_not_called()
         self.b.switch.assert_not_called()
+        self.b.fire.assert_not_called()
+
+    def test_legacy_timer_fires_at_most_once(self):
+        self.local()
         self.assertEqual(self.engine.tick(MON - timedelta(days=1))['fired'], 0)
         self.assertEqual(self.engine.tick(MON)['fired'], 1)
         self.assertEqual(self.restart().tick(MON)['fired'], 0)
@@ -147,17 +162,17 @@ class EngineTests(TestCase):
         self.b.fire.assert_called_once()
         self.assertEqual(self.engine.tick(MON + timedelta(weeks=1))['fired'], 1)
 
-    def test_verified_rejection_rechecks_before_local_and_runs_only_once(self):
+    def test_verified_rejection_rechecks_without_new_runner(self):
         self.b.create.return_value = dict(status='rejected')
         self.b.rejected.return_value = True
         out = self.run_op('create',timer())
-        self.assertEqual(out['rule']['route'],'local')
-        self.assertEqual(out['rule']['state'],'active')
+        self.assertFalse(out['ok'])
+        self.assertEqual(out['status'],'rejected')
+        self.assertEqual(out['rule']['route'],'native')
+        self.assertEqual(out['rule']['state'],'rejected')
         self.assertIn('-401300002',out['note'])
         self.assertEqual(self.b.probe.call_count,2)
-        self.assertEqual(self.restart().tick(MON)['fired'],1)
-        self.assertEqual(self.restart().tick(MON)['fired'],0)
-        self.b.fire.assert_called_once()
+        self.b.fire.assert_not_called()
         self.b.create.assert_called_once()
         self.b.switch.assert_not_called()
 
@@ -212,6 +227,7 @@ class EngineTests(TestCase):
         self.assertEqual(result['rule']['route'],'native')
         self.assertIn('有人移动',result['rule']['summary'])
         self.assertNotIn('threshold',result['rule']['summary'])
+        self.b.probe.return_value=found(True)
         self.assertEqual(self.run_op('create',r)['status'],'duplicate')
         self.assertEqual(self.engine.tick(MON)['fired'],0)
         self.b.read.assert_not_called()
@@ -268,6 +284,65 @@ class EngineTests(TestCase):
         self.assertTrue(self.run_op('create', sensor(name='低温', operator='lt', action='off'))['ok'])
         self.assertTrue(self.run_op('create', timer(target=dict(LIGHT, did='second', piid=2),
                                                     action='brightness', value=55))['ok'])
+
+    def test_native_same_value_warns_but_opposite_blocks_and_old_entry_is_untouched(self):
+        original = self.run_op('create', timer())['rule']
+        for op in ('preview', 'create'):
+            warned = self.run_op(op, sensor())
+            self.assertTrue(warned['ok'])
+            self.assertEqual((warned['conflict_level'], warned['conflict_reason']), ('warning', 'same_value'))
+            self.assertIn('同向', warned['warning'])
+        opposite = self.run_op('create', sensor(name='关灯', action='off'))
+        self.assertEqual((opposite['status'], opposite['conflict_reason']), ('conflict', 'opposite'))
+        self.assertEqual(self.run_op('list')['rules'][0], original)
+        self.assertEqual(self.b.create.call_count, 2)
+
+    def test_same_write_under_another_spelling_and_different_target_values(self):
+        self.run_op('create', timer())
+        self.b.probe.return_value = found(True)
+        duplicate = self.run_op('preview', timer(name='另一种写法', action='property', value=True,
+                                                 target=dict(LIGHT, property='light.on')))
+        self.assertEqual((duplicate['status'],duplicate['conflict_reason']), ('duplicate','duplicate'))
+        self.b.probe.return_value = {'status': 'ready'}
+        unit = dict(LIGHT, did='unit', property='air-conditioner.on')
+        temp = dict(unit, property='air-conditioner.target-temperature', piid=2)
+        def settings(n):
+            return dict(target=unit, action='property', value=True, native_extra={
+                'logic':'all','conditions':[], 'actions':[dict(target=temp, action='property',value=n)]})
+        self.run_op('create', timer(name='定时制热', **settings(24)))
+        self.assertEqual(self.run_op('preview', sensor(**settings(24)))['conflict_reason'], 'same_value')
+        result = self.run_op('create', sensor(**settings(25)))
+        self.assertEqual((result['conflict_level'],result['conflict_reason']), ('block','different_value'))
+        self.assertEqual(self.b.create.call_count, 2)
+
+    def test_trigger_graph_detects_indirect_cycles_but_guards_do_not_trigger(self):
+        def path(source, dest):
+            return sensor(name=source + dest, sensor=dict(METER, did=source), target=dict(LIGHT, did=dest))
+        self.run_op('create', path('A','B'))
+        self.run_op('create', path('B','C'))
+        for op in ('preview','create'):
+            out = self.run_op(op, path('C','A'))
+            self.assertEqual((out['status'],out['conflict_reason']), ('conflict','feedback_loop'))
+            self.assertTrue(self.run_op('preview', dict(path('C','A'), home='another'))['ok'])
+        guard = dict(sensor=dict(METER,did='C'), operator='gt', threshold=20)
+        rule = dict(path('D','A'), native_extra=dict(conditions=[guard], actions=[], logic='all'))
+        self.assertTrue(self.run_op('preview', rule)['ok'])
+        rule['native_extra']['logic'] = 'any'
+        self.assertEqual(self.run_op('preview',rule)['conflict_reason'],'feedback_loop')
+        self.assertEqual(self.b.create.call_count, 2)
+
+    def test_cloud_reason_is_allowlisted_and_not_overridden_by_a_local_warning(self):
+        self.run_op('create', timer())
+        self.b.probe.return_value = dict(status='conflict', conflict_reason='feedback_loop')
+        out = self.run_op('create', sensor())
+        self.assertEqual((out['conflict_level'],out['conflict_reason']), ('block','feedback_loop'))
+        self.b.probe.return_value = dict(status='conflict', conflict_reason='PRIVATE-upstream')
+        out = self.run_op('preview', sensor())
+        self.assertNotIn('PRIVATE', json.dumps(out))
+        self.assertEqual(out['conflict_reason'], 'uncertain')
+        self.b.probe.return_value = dict(status='ready', possibleOverlap=True)
+        self.assertEqual(self.run_op('preview',timer(at='09:00',name='九点'))['conflict_level'],'warning')
+        self.b.create.assert_called_once()
 
     def test_future_cloud_collision_blocks_local_and_resume_requires_fresh_probe(self):
         rid = self.local()

@@ -1,7 +1,6 @@
 """Single-device MIoT discovery and dispatch. The worker holds exclusive()."""
 from fractions import Fraction
 import re
-import time
 
 import automation_devices as devices
 from automation_devices import InputError, _number, _text
@@ -369,10 +368,8 @@ def _send(api, d, item, plan):
             return dict(plan, ok=False, status='rejected', error='米家拒绝操作，请核查设备状态和授权。')
         if not prop or not item.readable:
             return dict(plan, status='accepted', message='米家已受理，无法回读确认效果，请勿重复执行。')
-        for delay in (0.35, 0.9, 1.5):
-            time.sleep(delay)
-            if _read(api, key, item) == plan['value']:
-                return dict(plan, status='verified', changed=True, verified=True)
+        if _read(api, key, item) == plan['value']:
+            return dict(plan, status='verified', changed=True, verified=True)
     except Exception:
         # Never replay a command whose transport or verification failed.
         pass

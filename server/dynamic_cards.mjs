@@ -101,6 +101,30 @@ export function eventKey(c, device) {
   return 'event.' + suffix;
 }
 
+// A legacy temperature card encodes a strict threshold as a bounded pair.
+// Only accept the inspected schema, including its units and polarity.
+function climateRange(c, d, op) {
+  const p = c?.attr_new?.params;
+  if (d?.model !== 'cleargrass.sensor_ht.dk1' || c?.model !== d.model ||
+      !applies(c, d) || c.src !== 'device' || !cardId(c.sc_id) ||
+      c.key !== 'prop.' + d.model + '.temperature' || Number(c.protocol_type) !== 1 ||
+      Number(c.value_type) !== 99 || Number(c.value_operation ?? 0) !== 0 ||
+      c.plug_id || c.need_fill || c.duration || c.attr_new?.attr_id !== 1001 ||
+      c.attr_new.opt_list?.length || p?.opt_list?.length || !['℃','°C'].includes(p?.degree) ||
+      !['lt','gt'].includes(op) || p.json_val_tag !== (op === 'lt' ? 'min' : 'max') ||
+      !title(c.name).startsWith(op === 'lt' ? '低于' : '高于')) return null;
+  const range = [p.min_val, p.max_val, p.interval];
+  return fits(p.min_val,range) && p.max_val > p.min_val ? range : null;
+}
+
+export function legacyClimate(c, item, property, operator, threshold) {
+  if (property !== 'temperature-humidity-sensor.temperature') return null;
+  const range = climateRange(c, item, operator);
+  if (!fits(threshold, range)) return null;
+  return { key: 'prop.temperature', value: operator === 'lt' ?
+    {min:range[0],max:threshold} : {min:threshold,max:range[1]} };
+}
+
 function triggerKey(card, d) {
   for (const [kind, prefix] of [['prop', 'p'], ['event', 'e']]) {
     const raw = text(card.key);
@@ -128,6 +152,12 @@ export async function describeCards(client, home, device) {
   for (const c of cards.triggers) {
     const name = title(c.name_when_v2 || c.name_when || c.name);
     if (!name || conditionOnly(c)) continue;
+    const legacyOp = ['lt','gt'].find(op => climateRange(c, device, op));
+    if (legacyOp) {
+      triggers.push({name, key:'temperature-humidity-sensor.temperature', operator:legacyOp,
+        range:climateRange(c, device, legacyOp)});
+      continue;
+    }
     const key = triggerKey(c, device);
     const op = c.spec_info?.spec_value?.[0]?.opt;
     const operator = ({ '>=':'gte', '<=':'lte', '>':'gt', '<':'lt', '=':'eq' })[op];
